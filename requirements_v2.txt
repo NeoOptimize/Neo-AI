@@ -1,0 +1,10 @@
+chromadb
+sentence-transformers
+openai
+python-dotenv
+sounddevice
+soundfile
+numpy
+pyaudio
+psutil
+piper-tts

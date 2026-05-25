@@ -1,0 +1,195 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                ║
+║                        🤖 NEO AI - QUICK START CARD 🤖                    ║
+║                                                                                ║
+║                        Voice Command AI Assistant v2.0                         ║
+║                                                                                ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  🚀 LAUNCH Neo AI                                                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Option 1: GUI Interface (RECOMMENDED)                                        │
+│  $ bash ~/neo-assistant/launch-neo-ai.sh                                  │
+│                                                                                │
+│  Option 2: Command Line                                                       │
+│  $ python3 ~/neo-assistant/neo_ai_client.py "your command"               │
+│                                                                                │
+│  Option 3: Background Daemon                                                  │
+│  $ systemctl --user start neo-ai                                          │
+│                                                                                │
+│  Option 4: Desktop Menu                                                       │
+│  Search for "NEO AI" in applications                                      │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  🎤 VOICE COMMANDS                                                             │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Once Neo AI is open:                                                         │
+│  1. Click "🎤 VOICE COMMAND" button                                           │
+│  2. Speak clearly into your microphone                                        │
+│  3. Wait for response (10-30 seconds first time, then 2-5 seconds)           │
+│                                                                                │
+│  Example Commands:                                                            │
+│  ▪ "What is machine learning?"                                              │
+│  ▪ "Write a Python function to sort an array"                               │
+│  ▪ "Explain REST APIs in simple terms"                                      │
+│  ▪ "Generate a bash backup script"                                          │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  📝 TEXT COMMANDS                                                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Method 1: GUI Text Input                                                     │
+│  Type in the text box and press Enter                                        │
+│                                                                                │
+│  Method 2: CLI                                                                │
+│  $ neo_ai_client.py "write hello world in javascript"                    │
+│                                                                                │
+│  Method 3: Piped Input                                                        │
+│  $ echo "explain oauth" | xargs neo_ai_client.py                        │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  ⚙️  DAEMON MANAGEMENT                                                         │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Start daemon:          systemctl --user start neo-ai                     │
+│  Stop daemon:           systemctl --user stop neo-ai                      │
+│  Check status:          systemctl --user status neo-ai                    │
+│  Auto-start on login:   systemctl --user enable neo-ai                    │
+│  View live logs:        journalctl --user -u neo-ai -f                    │
+│  Recent logs:           journalctl --user -u neo-ai -n 50                 │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  📊 VERIFY INSTALLATION                                                        │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Full system check:     bash ~/neo-assistant/verify-setup.sh                 │
+│                                                                                │
+│  Quick checks:                                                                │
+│  ▪ Ollama running?      pgrep -f "ollama serve"                             │
+│  ▪ Models available?    curl http://localhost:11434/api/tags               │
+│  ▪ Voice working?       python3 -c "import speech_recognition"            │
+│  ▪ Daemon socket?       ls ~/.neo/neo_ai.sock                             │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  🔧 TROUBLESHOOTING                                                            │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Voice not working?                                                           │
+│  → Check microphone: arecord -l                                              │
+│  → Test audio: arecord -d 2 test.wav && aplay test.wav                      │
+│                                                                                │
+│  Ollama connection error?                                                     │
+│  → Start Ollama: ollama serve &                                              │
+│  → Check API: curl http://localhost:11434/api/tags                          │
+│                                                                                │
+│  GUI won't open?                                                              │
+│  → Check display: echo $DISPLAY                                              │
+│  → Activate venv: source ~/neo_env/bin/activate                             │
+│  → Run directly: python3 ~/neo-assistant/neo_ai_desktop.py              │
+│                                                                                │
+│  Daemon won't start?                                                          │
+│  → Check logs: journalctl --user -u neo-ai -n 100                        │
+│  → Reload: systemctl --user daemon-reload                                    │
+│  → Manual run: ~/neo_env/bin/python3 ~/neo-assistant/neo_ai_daemon.py   │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  📚 DOCUMENTATION                                                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Full guide:            cat ~/neo-assistant/README_Neo AI.md                 │
+│  Setup summary:         cat ~/neo-assistant/SETUP_COMPLETE.md                │
+│  System check:          bash ~/neo-assistant/verify-setup.sh                 │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  🌐 OLLAMA MODELS                                                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Currently installed:                                                         │
+│  • codellama:7b-instruct          → Fast code completion ⚡                  │
+│  • qwen2.5-coder:7b-instruct      → Code understanding 🧠                   │
+│  • llama3.1:8b                    → General purpose 🌐                       │
+│  • deepseek-r1:1.5b               → Lightweight 🚀                           │
+│  • nomic-embed-text               → Vector embeddings 🔍                     │
+│                                                                                │
+│  Pull more models:                                                            │
+│  $ ollama pull neural-chat                                                    │
+│  $ ollama pull mistral                                                        │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  💡 TIPS & TRICKS                                                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  ▪ Speak clearly for better recognition                                      │
+│  ▪ First response is slower (model loading) - be patient                    │
+│  ▪ Subsequent responses are much faster (2-5 seconds)                       │
+│  ▪ Keep Ollama running in background for best performance                   │
+│  ▪ Use "systemctl --user enable neo-ai" for auto-start                  │
+│  ▪ Check logs if something goes wrong                                        │
+│  ▪ Text input is faster than voice (no speech API)                          │
+│  ▪ Smaller models = faster response (qwen 1.5b vs 7b)                       │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  📁 IMPORTANT FILES & PATHS                                                    │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  GUI Application:       ~/neo-assistant/neo_ai_desktop.py                │
+│  Daemon Service:        ~/neo-assistant/neo_ai_daemon.py                 │
+│  CLI Client:            ~/neo-assistant/neo_ai_client.py                 │
+│  Launcher:              ~/neo-assistant/launch-neo-ai.sh                 │
+│                                                                                │
+│  Configuration:         ~/.neo/                                              │
+│  Logs:                  ~/.neo/logs/                                         │
+│  Daemon Socket:         ~/.neo/neo_ai.sock                                   │
+│  Systemd Service:       ~/.config/systemd/user/neo-ai.service           │
+│  Desktop Entry:         ~/.local/share/applications/neo-ai.desktop      │
+│                                                                                │
+│  Ollama API:            http://localhost:11434                              │
+│  Local Models:          ~/.ollama/models/                                    │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  ✨ YOU'RE ALL SET! ✨                                                         │
+├────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                │
+│  Your NEO AI Voice Command Assistant is ready!                           │
+│                                                                                │
+│  🎙️  Start now:                                                               │
+│                                                                                │
+│      bash ~/neo-assistant/launch-neo-ai.sh                               │
+│                                                                                │
+│  Or search for "NEO AI" in your application menu                         │
+│                                                                                │
+│  Enjoy your AI assistant! 🚀                                                  │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+═════════════════════════════════════════════════════════════════════════════════
+
+Version: 2.0 - Neo AI Edition
+Powered by: Ollama + Python + CustomTkinter
+Status: ✅ Installation Complete & Verified
+Date: May 7, 2026
+
+═════════════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,269 @@
+#!/bin/bash
+# NEO AI - Unified Launcher
+# Desktop + VS Code + Voice Commands + Computer Control
+# All-in-one AI Assistant
+
+set -e
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m' # No Color
+
+# Configuration
+NEO_HOME="$HOME/neo-assistant"
+NEO_ENV="$HOME/neo_env"
+NEO_SOCKET="$HOME/.neo/neo_ai.sock"
+NEO_LOG="$HOME/.neo/logs/neo_ai_daemon.log"
+LAUNCH_MODE="${1:-desktop}"  # desktop, cli, vscode, headless
+
+# ═══════════════════════════════════════════════════════════════════════════
+# HELPER FUNCTIONS
+# ═══════════════════════════════════════════════════════════════════════════
+
+print_banner() {
+    echo -e "${CYAN}"
+    echo "╔═══════════════════════════════════════════════════════════════╗"
+    echo "║                                                               ║"
+    echo "║                   N.E.O AI v2.0                              ║"
+    echo "║              Desktop + VS Code + Voice Control               ║"
+    echo "║                                                               ║"
+    echo "╚═══════════════════════════════════════════════════════════════╝"
+    echo -e "${NC}"
+}
+
+check_environment() {
+    echo -e "${BLUE}🔍 Checking environment...${NC}"
+    
+    # Check virtual environment
+    if [ ! -d "$NEO_ENV" ]; then
+        echo -e "${RED}❌ Virtual environment not found at $NEO_ENV${NC}"
+        echo "Run: bash $NEO_HOME/setup-desktop.sh"
+        exit 1
+    fi
+    
+    # Check neo-assistant directory
+    if [ ! -d "$NEO_HOME" ]; then
+        echo -e "${RED}❌ NEO home directory not found at $NEO_HOME${NC}"
+        exit 1
+    fi
+    
+    echo -e "${GREEN}✅ Environment ready${NC}"
+}
+
+activate_env() {
+    echo -e "${BLUE}🔧 Activating virtual environment...${NC}"
+    source "$NEO_ENV/bin/activate"
+}
+
+check_ollama() {
+    echo -e "${BLUE}📚 Checking Ollama...${NC}"
+    
+    if ! pgrep -f "ollama serve" > /dev/null; then
+        echo -e "${YELLOW}⚠️  Ollama not running. Starting...${NC}"
+        nohup ollama serve > /dev/null 2>&1 &
+        sleep 3
+    fi
+    
+    # Verify model exists
+    MODEL_COUNT=$(ollama list 2>/dev/null | wc -l)
+    if [ "$MODEL_COUNT" -lt 2 ]; then
+        echo -e "${YELLOW}⚠️  No models found. Installing Qwen 2.5...${NC}"
+        ollama pull qwen2.5:7b
+    fi
+    
+    echo -e "${GREEN}✅ Ollama ready${NC}"
+}
+
+start_daemon() {
+    echo -e "${BLUE}🚀 Starting NEO daemon...${NC}"
+    
+    if pgrep -f "neo_ai_daemon.py" > /dev/null; then
+        echo -e "${YELLOW}⚠️  Daemon already running${NC}"
+    else
+        mkdir -p "$HOME/.neo/logs"
+        nohup python3 "$NEO_HOME/neo_ai_daemon.py" > "$NEO_LOG" 2>&1 &
+        sleep 2
+    fi
+    
+    # Verify daemon
+    if [ -S "$NEO_SOCKET" ]; then
+        echo -e "${GREEN}✅ Daemon running (socket: $NEO_SOCKET)${NC}"
+    else
+        echo -e "${RED}❌ Daemon failed to start${NC}"
+        echo "Check logs: tail -f $NEO_LOG"
+        exit 1
+    fi
+}
+
+print_usage() {
+    echo -e "${CYAN}USAGE: neo [mode]${NC}"
+    echo ""
+    echo "LAUNCH MODES:"
+    echo "  ${YELLOW}desktop${NC}    - GUI with voice control (default)"
+    echo "  ${YELLOW}cli${NC}        - Command-line interface"
+    echo "  ${YELLOW}vscode${NC}     - VS Code extension launcher"
+    echo "  ${YELLOW}headless${NC}   - Daemon only (no UI)"
+    echo ""
+    echo "EXAMPLES:"
+    echo "  neo                    # Launch desktop app"
+    echo "  neo cli                # CLI mode"
+    echo "  neo vscode             # Activate VS Code extension"
+    echo "  neo headless           # Background daemon only"
+    echo ""
+}
+
+# ═══════════════════════════════════════════════════════════════════════════
+# LAUNCH MODES
+# ═══════════════════════════════════════════════════════════════════════════
+
+launch_desktop() {
+    echo -e "${BLUE}🎨 Launching NEO Desktop App...${NC}"
+    echo ""
+    echo -e "${CYAN}╔════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${CYAN}║          NEO AI - Desktop Voice Assistant            ║${NC}"
+    echo -e "${CYAN}╠════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${CYAN}║ 🎤 Click VOICE COMMAND for voice input               ║${NC}"
+    echo -e "${CYAN}║ 💬 Type your message in the input box                ║${NC}"
+    echo -e "${CYAN}║ ⚙️  Click SYSTEM CONTROL for volume/brightness      ║${NC}"
+    echo -e "${CYAN}║ 📁 Access files, open apps, browse web              ║${NC}"
+    echo -e "${CYAN}╚════════════════════════════════════════════════════════╝${NC}"
+    echo ""
+    
+    cd "$NEO_HOME"
+    python3 neo_ai_desktop.py
+}
+
+launch_cli() {
+    echo -e "${BLUE}💻 Launching NEO CLI...${NC}"
+    echo ""
+    echo -e "${CYAN}Command Examples:${NC}"
+    echo "  ${YELLOW}neo chat \"What's the weather?\"${NC}"
+    echo "  ${YELLOW}neo voice${NC}"
+    echo "  ${YELLOW}neo system vol_up${NC}"
+    echo "  ${YELLOW}neo tool shell \"ls -la\"${NC}"
+    echo ""
+    
+    # Enter interactive CLI
+    cd "$NEO_HOME"
+    python3 << 'EOF'
+import sys
+sys.path.insert(0, '/home/zenthralix/neo-assistant')
+from neo_cli import NEOCLIServer
+
+print("\n✅ NEO CLI ready. Type 'help' for commands.\n")
+server = NEOCLIServer()
+
+while True:
+    try:
+        cmd = input("neo> ").strip()
+        if not cmd:
+            continue
+        if cmd.lower() == 'exit' or cmd.lower() == 'quit':
+            print("Goodbye!")
+            break
+        if cmd.lower() == 'help':
+            server.print_help()
+        else:
+            server.run(['neo'] + cmd.split())
+    except KeyboardInterrupt:
+        print("\nGoodbye!")
+        break
+    except Exception as e:
+        print(f"Error: {e}")
+EOF
+}
+
+launch_vscode() {
+    echo -e "${BLUE}📝 Setting up VS Code Extension...${NC}"
+    
+    VSCODE_EXTENSIONS="$HOME/.vscode/extensions"
+    NEO_EXT_PATH="$VSCODE_EXTENSIONS/neo-ai-assistant"
+    
+    # Copy extension files
+    mkdir -p "$NEO_EXT_PATH"
+    cp -r "$NEO_HOME/vscode-extension"/* "$NEO_EXT_PATH/"
+    
+    echo -e "${GREEN}✅ Extension installed${NC}"
+    echo ""
+    echo -e "${CYAN}VS Code Integration:${NC}"
+    echo "  ${YELLOW}Ctrl+Shift+V${NC}  - Voice Command"
+    echo "  ${YELLOW}Ctrl+Shift+N${NC}  - Open Chat"
+    echo "  ${YELLOW}Ctrl+Alt+V${NC}    - Toggle Voice"
+    echo ""
+    echo -e "${BLUE}Opening VS Code...${NC}"
+    
+    code "$NEO_HOME" &
+    
+    sleep 2
+    echo ""
+    echo -e "${GREEN}✅ VS Code opened with NEO AI${NC}"
+    echo -e "${CYAN}Look for NEO AI in the sidebar!${NC}"
+}
+
+launch_headless() {
+    echo -e "${BLUE}🖤 Launching NEO Headless (Daemon Only)...${NC}"
+    echo ""
+    echo -e "${CYAN}Running as background service${NC}"
+    echo "Access via:"
+    echo "  ${YELLOW}CLI:${NC}      neo chat \"your message\""
+    echo "  ${YELLOW}Socket:${NC}   nc -U $NEO_SOCKET"
+    echo "  ${YELLOW}Logs:${NC}     tail -f $NEO_LOG"
+    echo ""
+    
+    # Keep daemon running
+    echo -e "${GREEN}✅ Daemon running in background${NC}"
+    tail -f "$NEO_LOG"
+}
+
+# ═══════════════════════════════════════════════════════════════════════════
+# MAIN EXECUTION
+# ═══════════════════════════════════════════════════════════════════════════
+
+main() {
+    print_banner
+    
+    # Show help if requested
+    if [[ "$LAUNCH_MODE" == "-h" || "$LAUNCH_MODE" == "--help" ]]; then
+        print_usage
+        exit 0
+    fi
+    
+    # Pre-flight checks
+    check_environment
+    activate_env
+    check_ollama
+    start_daemon
+    
+    echo ""
+    
+    # Launch based on mode
+    case "$LAUNCH_MODE" in
+        desktop)
+            launch_desktop
+            ;;
+        cli)
+            launch_cli
+            ;;
+        vscode)
+            launch_vscode
+            ;;
+        headless)
+            launch_headless
+            ;;
+        *)
+            echo -e "${RED}❌ Unknown mode: $LAUNCH_MODE${NC}"
+            print_usage
+            exit 1
+            ;;
+    esac
+}
+
+# Trap errors
+trap 'echo -e "${RED}❌ Error occurred${NC}"; exit 1' ERR
+
+# Run main
+main "$@"

@@ -1,0 +1,27 @@
+- generic [ref=e4]:
+  - generic [ref=e5]:
+    - heading "NeoOptimize" [level=1] [ref=e7]
+    - paragraph [ref=e8]: System Optimization Console — Secure Access
+  - generic [ref=e9]:
+    - generic [ref=e10]:
+      - generic [ref=e11]: Username
+      - textbox "Username" [ref=e12]:
+        - /placeholder: admin@neooptimize.local
+    - generic [ref=e13]:
+      - generic [ref=e14]: Password
+      - generic [ref=e15]:
+        - textbox "Password" [ref=e16]:
+          - /placeholder: Your password
+        - button "Show password" [ref=e17] [cursor=pointer]:
+          - img [ref=e18]
+    - button "Sign In" [ref=e21] [cursor=pointer]:
+      - img [ref=e22]
+      - text: Sign In
+  - generic [ref=e25]:
+    - generic [ref=e26]:
+      - img [ref=e27]
+      - generic [ref=e29]: Secure service online · Postgres up · Redis up
+    - generic [ref=e30]: Recovery stays on the secure bootstrap path if the local admin password is lost.
+    - button "Refresh status" [ref=e31] [cursor=pointer]:
+      - img [ref=e32]
+      - text: Refresh status

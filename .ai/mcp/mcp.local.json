@@ -1,0 +1,76 @@
+{
+  "name": "neo-local-mcp-starter",
+  "description": "Local MCP starter configuration for Neo, Neural Execute operator, VS Code, and Antigravity-style agents.",
+  "servers": {
+    "neo-local": {
+      "type": "stdio",
+      "command": "/home/zenthralix/neo-assistant/venv/bin/python",
+      "args": [
+        "/home/zenthralix/neo-assistant/neo_mcp_server.py"
+      ],
+      "tools": [
+        "neo_self_test",
+        "skill_route",
+        "pentest_preflight",
+        "pentest_authorize_target",
+        "pentest_scan",
+        "labctl_status",
+        "labctl_validate"
+      ]
+    },
+    "filesystem": {
+      "type": "builtin",
+      "roots": [
+        "/home/zenthralix/neo-assistant"
+      ]
+    },
+    "terminal": {
+      "type": "neo-python",
+      "protocol": "terminal",
+      "approval_required": true
+    },
+    "coding": {
+      "type": "neo-python",
+      "protocol": "coding",
+      "approval_required": true
+    },
+    "computer": {
+      "type": "neo-python",
+      "protocol": "computer",
+      "approval_required": true
+    },
+    "pentest": {
+      "type": "neo-python",
+      "protocol": "pentest",
+      "approval_required": true,
+      "scope": "private-or-explicitly-authorized",
+      "modes": [
+        "ping",
+        "quick",
+        "top",
+        "service",
+        "headers"
+      ]
+    },
+    "labctl": {
+      "type": "command-wrapper",
+      "commands": [
+        "labctl status",
+        "labctl validate",
+        "labctl mode pentest",
+        "labctl mode soc",
+        "labctl mode malware",
+        "labctl stop"
+      ],
+      "approval_required": true
+    }
+  },
+  "skills": {
+    "root": ".ai/skills",
+    "router": ".ai/scripts/skill_router.py",
+    "template": ".ai/templates/skill_template.md"
+  },
+  "secrets": {
+    "policy": "Never store secrets in this file. Use environment variables or a local vault ignored by git."
+  }
+}

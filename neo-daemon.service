@@ -1,0 +1,27 @@
+[Unit]
+Description=NEO v2.0 AI Agent — Background Socket Daemon
+Documentation=https://github.com/zenthralix/neo-assistant
+After=network.target ollama.service neo-api.service
+Wants=ollama.service neo-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/zenthralix/neo-ai
+
+Environment=PATH=/home/zenthralix/neo-ai/venv/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/zenthralix
+Environment=NEO_MODEL_CODER=neo-light:latest
+Environment=NEO_MODEL_PLANNER=neo-latest
+
+ExecStart=/home/zenthralix/neo-ai/venv/bin/python3 /home/zenthralix/neo-ai/neo_ai_daemon.py
+
+Restart=always
+RestartSec=10
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+StandardOutput=append:/home/zenthralix/.neo/logs/neo_ai_daemon.log
+StandardError=append:/home/zenthralix/.neo/logs/neo_ai_daemon.log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,211 @@
+{
+  "name": "neo-ai-assistant",
+  "displayName": "NEO AI Assistant",
+  "description": "Local AI Assistant with voice commands and computer control",
+  "version": "2.0.0",
+  "publisher": "neo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zenthralix/neo-assistant"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Machine Learning"
+  ],
+  "keywords": [
+    "ai",
+    "assistant",
+    "voice",
+    "ollama",
+    "local-llm"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:neo-ai-chat",
+    "onCommand:neo.startChat",
+    "onCommand:neo.voiceCommand",
+    "onCommand:neo.systemControl"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "views": {
+      "sidebar": [
+        {
+          "id": "neo-ai-chat",
+          "name": "NEO AI",
+          "icon": "media/neo-icon.svg",
+          "contextualTitle": "NEO AI Assistant"
+        },
+        {
+          "id": "neo-ai-tools",
+          "name": "NEO Tools",
+          "icon": "media/tools-icon.svg",
+          "contextualTitle": "Computer Control Tools"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "neo.startChat",
+        "title": "NEO: Open Chat",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "neo.voiceCommand",
+        "title": "NEO: Voice Command",
+        "icon": "$(mic)"
+      },
+      {
+        "command": "neo.toggleVoice",
+        "title": "NEO: Toggle Voice Input"
+      },
+      {
+        "command": "neo.systemControl",
+        "title": "NEO: System Control",
+        "icon": "$(settings)"
+      },
+      {
+        "command": "neo.screenshot",
+        "title": "NEO: Take Screenshot"
+      },
+      {
+        "command": "neo.runTool",
+        "title": "NEO: Execute Tool"
+      },
+      {
+        "command": "neo.status",
+        "title": "NEO: Check Status"
+      },
+      {
+        "command": "neo.openSettings",
+        "title": "NEO: Settings"
+      },
+      {
+        "command": "neo.listModels",
+        "title": "NEO: List Available Models"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "neo.voiceCommand",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "editorFocus"
+      },
+      {
+        "command": "neo.startChat",
+        "key": "ctrl+shift+n",
+        "mac": "cmd+shift+n"
+      },
+      {
+        "command": "neo.toggleVoice",
+        "key": "ctrl+alt+v",
+        "mac": "cmd+alt+v"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "neo.startChat"
+        },
+        {
+          "command": "neo.voiceCommand"
+        },
+        {
+          "command": "neo.systemControl"
+        },
+        {
+          "command": "neo.status"
+        },
+        {
+          "command": "neo.openSettings"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "neo.voiceCommand",
+          "group": "navigation",
+          "when": "view == neo-ai-chat"
+        },
+        {
+          "command": "neo.status",
+          "group": "navigation",
+          "when": "view == neo-ai-chat"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "NEO AI Assistant",
+      "properties": {
+        "neo.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable NEO AI Assistant"
+        },
+        "neo.socketPath": {
+          "type": "string",
+          "default": "~/.neo/neo_ai.sock",
+          "description": "Path to NEO daemon socket"
+        },
+        "neo.ollamaUrl": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Ollama server URL"
+        },
+        "neo.model": {
+          "type": "string",
+          "default": "qwen2.5:latest",
+          "description": "Default AI model to use"
+        },
+        "neo.voiceTimeout": {
+          "type": "number",
+          "default": 15,
+          "description": "Voice command timeout in seconds"
+        },
+        "neo.autoStartDaemon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically start NEO daemon on startup"
+        },
+        "neo.enableVoiceIndicator": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show voice input indicator in status bar"
+        },
+        "neo.chatFont": {
+          "type": "string",
+          "default": "monospace",
+          "description": "Font for chat display"
+        }
+      }
+    },
+    "icons": {
+      "neo-icon": {
+        "description": "NEO AI icon",
+        "default": {
+          "fontPath": "media/neo.woff",
+          "fontCharacter": "\\E001"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js",
+    "package": "vsce package --no-git-tag-version",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.9.1",
+    "typescript": "^5.3.0"
+  }
+}

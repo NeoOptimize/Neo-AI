@@ -1,0 +1,8 @@
+mode: "lm_studio"
+api_url: "http://localhost:11434/v1"
+api_key: "ollama"
+model: "qwen2.5-coder:1.5b-instruct-q4_K_M"
+lm_studio_config: {}
+security:
+  auto_approve_commands: false
+  require_approval: true

@@ -1,0 +1,9 @@
+node_modules/
+*.vsix
+.DS_Store
+*.log
+**/*.ts
+!out/**
+.vscode-test/
+.git/
+.github/
