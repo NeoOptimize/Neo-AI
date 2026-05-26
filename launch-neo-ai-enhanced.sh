@@ -14,6 +14,11 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
+SYSTEM_OLLAMA_MODELS="/usr/share/ollama/.ollama/models"
+
+if [ -z "${OLLAMA_MODELS:-}" ] && [ -d "$SYSTEM_OLLAMA_MODELS" ]; then
+    export OLLAMA_MODELS="$SYSTEM_OLLAMA_MODELS"
+fi
 
 # Check if virtual environment exists
 if [ ! -d "$HOME/neo-ai/venv" ]; then
@@ -30,16 +35,16 @@ source "$HOME/neo-ai/venv/bin/activate"
 echo -e "${BLUE}🔍 Checking Ollama service...${NC}"
 if ! pgrep -f "ollama serve" > /dev/null; then
     echo -e "${YELLOW}⚠️  Ollama not running. Starting...${NC}"
-    nohup ollama serve > /dev/null 2>&1 &
+    OLLAMA_MODELS="${OLLAMA_MODELS:-$SYSTEM_OLLAMA_MODELS}" nohup ollama serve > /dev/null 2>&1 &
     sleep 3
 fi
 
 # Check available models
 echo -e "${BLUE}📚 Checking available models...${NC}"
-MODELS=$(ollama list 2>/dev/null | grep -E "(qwen|llama|deepseek|codellama)" | wc -l)
+MODELS=$(ollama list 2>/dev/null | grep -E "^(neo-light:latest|neo:latest)" | wc -l)
 if [ "$MODELS" -eq 0 ]; then
-    echo -e "${YELLOW}⚠️  No AI models found. Installing Qwen 3.5...${NC}"
-    ollama pull qwen2.5-coder
+    echo -e "${YELLOW}⚠️  No active Neo models found. Running model setup...${NC}"
+    bash "$HOME/neo-ai/scripts/setup-models.sh"
 fi
 
 # Start daemon if not running

@@ -910,10 +910,6 @@
     <select id="model-selector" title="Select AI Model">
       <option value="neo-light:latest">neo-light (fast)</option>
       <option value="neo:latest">neo (full)</option>
-      <option value="qwen2.5-coder:7b-instruct-q6_K">qwen2.5-coder:7b</option>
-      <option value="qwen2.5-coder:1.5b-instruct-q4_K_M">qwen2.5-coder:1.5b</option>
-      <option value="llama3.1:8b">llama3.1:8b</option>
-      <option value="gemma3:1b">gemma3:1b</option>
     </select>
 
     <!-- Clock -->
@@ -1396,21 +1392,29 @@ let currentBubble = null;
 let currentText   = '';
 let streamStart   = 0;
 
+function isNeoModel(name) {
+  return name === 'neo-light:latest' || name === 'neo:latest';
+}
+
+function ensureStreamStarted(model) {
+  const indicator = document.getElementById('typing-indicator');
+  if (streaming && currentBubble) return;
+  streaming    = true;
+  currentText  = '';
+  streamStart  = Date.now();
+  indicator.classList.add('active');
+  window.setOrbSpeaking(true);
+  currentBubble = createStreamBubble();
+  document.getElementById('send-btn').disabled = true;
+}
+
 function handleChatMsg(data) {
   const indicator = document.getElementById('typing-indicator');
-
   if (data.type === 'start') {
-    streaming    = true;
-    currentText  = '';
-    streamStart  = Date.now();
-    indicator.classList.add('active');
-    window.setOrbSpeaking(true);
-
-    // Create streaming bubble
-    currentBubble = createStreamBubble();
-    document.getElementById('send-btn').disabled = true;
+    ensureStreamStarted(data.model);
 
   } else if (data.type === 'token') {
+    ensureStreamStarted(data.model);
     currentText += data.content;
     if (currentBubble) {
       currentBubble.innerHTML = renderMarkdown(currentText) + '<span class="cursor"></span>';
@@ -1441,7 +1445,11 @@ function handleChatMsg(data) {
     currentBubble = null;
 
   } else if (data.type === 'status') {
-    addSysMsg(data.content);
+    if (streaming && currentBubble && !currentText) {
+      currentBubble.innerHTML = renderMarkdown(`_${data.content}_`) + '<span class="cursor"></span>';
+    } else {
+      addSysMsg(data.content);
+    }
 
   } else if (data.type === 'tool_output') {
     const wrap = document.createElement('div');
@@ -1550,120 +1558,6 @@ function createStreamBubble() {
 }
 
 /* ──────────────────────────────────────────────────────────
-   BYTEHUNTER API HELPERS
-────────────────────────────────────────────────────────── */
-async function fetchByteHunterStatus() {
-  addSysMsg('Fetching ByteHunter status...');
-  try {
-    const resp = await fetch('/api/bytehunter/status');
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-    }
-    const data = await resp.json();
-    
-    // Format status message
-    let msg = `**ByteHunter Status Report**\n\n`;
-    msg += `🔧 **Status:** ${data.available && data.ready ? '✅ READY' : '❌ UNAVAILABLE'}\n`;
-    msg += `📁 **Root:** \`${data.bytehunter_root}\`\n`;
-    msg += `🎯 **Session:** ${data.session || 'N/A'}\n`;
-    msg += `🧠 **Active Model:** ${data.active_model}\n`;
-    msg += `🔍 **Findings:** ${data.findings_count || 0}\n\n`;
-    
-    // Tools available
-    if (data.tools) {
-      msg += `**Tools Available:**\n`;
-      for (const [tool, available] of Object.entries(data.tools)) {
-        msg += `  • ${tool}: ${available ? '✓' : '✗'}\n`;
-      }
-    }
-    
-    addNeoMsg(msg, 0, 0, false);
-  } catch (e) {
-    addNeoMsg(`**ByteHunter Error:** ${e.message}`, 0, 0, false);
-  }
-}
-
-async function handleByteHunterAction(action) {
-  const parts = action.split(' ');
-  const cmd = parts[0].toLowerCase();
-  const args = parts.slice(1).join(' ');
-  
-  switch (cmd) {
-    case 'status':
-      await fetchByteHunterStatus();
-      break;
-    
-    case 'ask':
-      if (!args) {
-        addNeoMsg('ByteHunter ask requires a query. Usage: `/bytehunter ask [question]`', 0, 0, false);
-      } else {
-        addSysMsg(`ByteHunter ask: "${args}"`);
-        try {
-          const resp = await fetch('/api/bytehunter/ask', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'ask', query: args })
-          });
-          const data = await resp.json();
-          if (data.success) {
-            addNeoMsg(`**ByteHunter Response:**\n\n${data.result}`, 0, 0, false);
-          } else {
-            addNeoMsg(`**Error:** ${data.error}`, 0, 0, false);
-          }
-        } catch (e) {
-          addNeoMsg(`**Request failed:** ${e.message}`, 0, 0, false);
-        }
-      }
-      break;
-    
-    case 'recon':
-      if (!args) {
-        addNeoMsg('ByteHunter recon requires a target. Usage: `/bytehunter recon [target]`', 0, 0, false);
-      } else {
-        addSysMsg(`ByteHunter recon on: "${args}"`);
-        try {
-          const resp = await fetch('/api/bytehunter/ask', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'recon', target: args })
-          });
-          const data = await resp.json();
-          if (data.success) {
-            addNeoMsg(`**Reconnaissance Report:**\n\n${data.result}`, 0, 0, false);
-          } else {
-            addNeoMsg(`**Error:** ${data.error}`, 0, 0, false);
-          }
-        } catch (e) {
-          addNeoMsg(`**Request failed:** ${e.message}`, 0, 0, false);
-        }
-      }
-      break;
-    
-    case 'activate':
-      addSysMsg('Activating ByteHunter mode...');
-      try {
-        const resp = await fetch('/api/bytehunter/activate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enable: true })
-        });
-        const data = await resp.json();
-        if (data.success) {
-          addNeoMsg(`**ByteHunter Activated!**\n\nSession ready for penetration testing operations.`, 0, 0, false);
-        } else {
-          addNeoMsg(`**Error:** ${data.error}`, 0, 0, false);
-        }
-      } catch (e) {
-        addNeoMsg(`**Request failed:** ${e.message}`, 0, 0, false);
-      }
-      break;
-    
-    default:
-      addNeoMsg(`**Unknown ByteHunter action:** \`${cmd}\`\n\nAvailable: status, ask, recon, activate`, 0, 0, false);
-  }
-}
-
-/* ──────────────────────────────────────────────────────────
    COMMAND ROUTING
 ────────────────────────────────────────────────────────── */
 function handleCommand(cmd) {
@@ -1673,18 +1567,11 @@ function handleCommand(cmd) {
 
   switch (command) {
     case 'help':
-      addNeoMsg(`**Available Commands:**\n\n/help - Display this menu\n/clear - Clear chat history\n/bytehunter [action] - Execute ByteHunter\n/refresh - Refresh system status`, 0, 0, false);
+      addNeoMsg(`**Available Commands:**\n\n/help - Display this menu\n/clear - Clear chat history\n/refresh - Refresh system status`, 0, 0, false);
       break;
     case 'clear':
       document.getElementById('chat-messages').innerHTML = '<div class="msg-system">CHAT CLEARED</div>';
       toast('Chat cleared', 'success');
-      break;
-    case 'bytehunter':
-      if (!args) {
-        fetchByteHunterStatus();
-      } else {
-        handleByteHunterAction(args);
-      }
       break;
     case 'refresh':
       addSysMsg('Refreshing status...');
@@ -1729,6 +1616,7 @@ function sendMessage() {
     message:       msg,
     model:         model,
     system_prompt: SYSTEM_PROMPT,
+    mode:          'chat',
   }));
 }
 
@@ -1777,15 +1665,19 @@ const voiceBtn = document.getElementById('voice-btn');
 const voiceWave = document.getElementById('voice-wave');
 let recognition = null;
 let listening = false;
+let voiceStarting = false;
+let voiceErrorMessage = '';
 
 if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SR();
   recognition.continuous = false;
   recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
   recognition.lang = 'id-ID'; // Indonesian + fallback English
 
   recognition.onresult = (e) => {
+    voiceErrorMessage = '';
     const transcript = e.results[0][0].transcript;
     document.getElementById('chat-input').value = transcript;
     stopListening();
@@ -1793,33 +1685,69 @@ if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
   };
 
   recognition.onerror = (e) => {
+    const friendly = {
+      'no-speech': 'Tidak ada suara terdeteksi. Dekatkan mikrofon, bicara lebih jelas, lalu coba lagi.',
+      'audio-capture': 'Mikrofon tidak tersedia untuk browser.',
+      'not-allowed': 'Izin mikrofon ditolak oleh browser.',
+      'network': 'Layanan speech recognition browser gagal tersambung.'
+    };
+    voiceErrorMessage = friendly[e.error] || `Voice error: ${e.error}`;
     stopListening();
-    toast('Voice error: ' + e.error, 'error');
+    addSysMsg(voiceErrorMessage);
+    toast(voiceErrorMessage, 'error', 6000);
   };
 
-  recognition.onend = () => stopListening();
+  recognition.onend = () => {
+    voiceStarting = false;
+    stopListening();
+  };
 
-  voiceBtn.addEventListener('click', () => {
+  voiceBtn.addEventListener('click', async () => {
     if (listening) {
       recognition.stop();
     } else {
-      startListening();
+      await startListening();
     }
   });
 } else {
   voiceBtn.title = 'Voice not supported in this browser';
   voiceBtn.style.opacity = '0.4';
+  voiceBtn.addEventListener('click', () => {
+    toast('Voice input is not supported in this browser. Use Chrome, Edge, or Safari.', 'error', 6000);
+  });
 }
 
-function startListening() {
+async function startListening() {
+  if (!recognition || voiceStarting || listening) return;
+  voiceStarting = true;
+  voiceErrorMessage = '';
+  try {
+    if (navigator.mediaDevices?.getUserMedia) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+    }
+  } catch (e) {
+    voiceStarting = false;
+    const msg = 'Microphone permission or capture failed: ' + (e.message || e.name || e);
+    addSysMsg(msg);
+    toast(msg, 'error', 6000);
+    return;
+  }
   listening = true;
   voiceBtn.classList.add('listening');
   voiceWave.classList.add('active');
   window.setOrbSpeaking(true);
-  recognition?.start();
+  try {
+    recognition.start();
+  } catch (e) {
+    voiceStarting = false;
+    stopListening();
+    toast('Voice start failed: ' + (e.message || e), 'error', 6000);
+  }
 }
 
 function stopListening() {
+  voiceStarting = false;
   listening = false;
   voiceBtn.classList.remove('listening');
   voiceWave.classList.remove('active');
@@ -1841,14 +1769,17 @@ async function checkInitialStatus() {
 
       // Populate model selector from server
       if (data.ollama?.models?.length) {
+        const neoModels = data.ollama.models.filter(m => isNeoModel(m.name));
         const sel = document.getElementById('model-selector');
-        sel.innerHTML = '';
-        for (const m of data.ollama.models) {
-          const opt = document.createElement('option');
-          opt.value = m.name;
-          opt.textContent = `${m.name} (${m.size_gb}GB)`;
-          if (m.name === data.ollama.default_model || m.name === 'neo-light:latest') opt.selected = true;
-          sel.appendChild(opt);
+        if (neoModels.length) {
+          sel.innerHTML = '';
+          for (const m of neoModels) {
+            const opt = document.createElement('option');
+            opt.value = m.name;
+            opt.textContent = `${m.name} (${m.size_gb}GB)`;
+            if (m.name === data.ollama.default_model || m.name === 'neo-light:latest') opt.selected = true;
+            sel.appendChild(opt);
+          }
         }
         const currentModel = sel.value;
         document.getElementById('active-model-label').textContent = `Model: ${currentModel} · WebSocket: Connected`;

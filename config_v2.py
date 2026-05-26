@@ -6,7 +6,7 @@ from typing import Dict, List
 class CGCConfig:
     MODELS = {
         "coder":    "neo-light:latest",
-        "planner":  "neo-latest",
+        "planner":  "neo:latest",
         "security": "neo-light:latest",
     }
     API_URL = "http://localhost:11434/v1"

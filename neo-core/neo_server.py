@@ -28,19 +28,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-# Inject OpenJarvis/OpenNeo source directory to path
+# Inject optional OpenNeo source directory to path when a local checkout exists.
 REVOLUTION_DIR = Path(__file__).parent
-_parent = str(REVOLUTION_DIR.parent)
-OPENNEO_SRC = os.path.join(_parent, "OpenJarvis-Clone", "src")
-if OPENNEO_SRC not in sys.path:
-    sys.path.insert(0, OPENNEO_SRC)
-
-# ByteHunter integration
-try:
-    import bytehunter_bridge as bh_bridge
-except Exception as exc:
-    bh_bridge = None
-    print(f"[NEO Core] ByteHunter bridge unavailable: {exc}")
+PROJECT_ROOT = REVOLUTION_DIR.parent
+OPENNEO_SRC = Path(os.getenv("OPENNEO_SRC", PROJECT_ROOT / "OpenNeo" / "src")).expanduser()
+if OPENNEO_SRC.exists() and str(OPENNEO_SRC) not in sys.path:
+    sys.path.insert(0, str(OPENNEO_SRC))
 
 # ── Load MCP Bridge (resilient) ──────────────────────────
 mcp_bridge = None
@@ -62,6 +55,18 @@ try:
 except Exception as e:
     print(f"[NEO Core] Memory system unavailable: {e}")
 
+# Neo ASI runtime context (resilient).
+try:
+    from neo_context import apply_neo_context, neo_context_status
+except Exception as e:
+    print(f"[NEO Core] Neo context unavailable: {e}")
+
+    def apply_neo_context(base_prompt: str, task: str = "") -> str:
+        return base_prompt
+
+    def neo_context_status() -> dict:
+        return {"enabled": False, "available": {}, "error": "neo_context unavailable"}
+
 # ─────────────────────────────────────────────
 # Config
 # ─────────────────────────────────────────────
@@ -70,6 +75,14 @@ NEO_PORT    = int(os.getenv("NEO_PORT", "8765"))
 # Use lightweight model by default to reduce memory pressure
 DEFAULT_MODEL = os.getenv("NEO_DEFAULT_MODEL", "neo-light:latest")
 REVOLUTION_DIR = Path(__file__).parent
+CHAT_TIMEOUT = float(os.getenv("NEO_CHAT_TIMEOUT", "120"))
+OLLAMA_KEEP_ALIVE = os.getenv("NEO_OLLAMA_KEEP_ALIVE", "5m")
+OLLAMA_NUM_CTX = int(os.getenv("NEO_OLLAMA_NUM_CTX", "2048"))
+ALLOWED_MODELS = {
+    name.strip()
+    for name in os.getenv("NEO_ALLOWED_MODELS", "neo-light:latest,neo:latest").split(",")
+    if name.strip()
+}
 
 # Metrics update frequency (seconds) - increased to reduce CPU load
 METRICS_UPDATE_FREQUENCY = float(os.getenv("NEO_METRICS_UPDATE_FREQ", "3.0"))
@@ -128,16 +141,6 @@ class ChatRequest(BaseModel):
 class CommandRequest(BaseModel):
     command: str
     safe_mode: Optional[bool] = False
-
-class ByteHunterActivateRequest(BaseModel):
-    enable: bool = True
-    model: Optional[str] = None
-
-class ByteHunterAskRequest(BaseModel):
-    action: str
-    query: Optional[str] = None
-    target: Optional[str] = None
-    payload_type: Optional[str] = None
 
 # ─────────────────────────────────────────────
 # System Metrics with Caching (OPTIMIZED)
@@ -247,6 +250,7 @@ async def get_ollama_models() -> list[dict]:
                         "modified": m.get("modified_at", ""),
                     }
                     for m in data.get("models", [])
+                    if m.get("name") in ALLOWED_MODELS
                 ]
     except Exception:
         pass
@@ -262,6 +266,14 @@ async def check_ollama_status() -> dict:
     except Exception:
         pass
     return {"running": False, "version": None}
+
+def validate_model_name(model: Optional[str]) -> str:
+    """Return an allowed Neo model or raise ValueError."""
+    selected = model or DEFAULT_MODEL
+    if selected not in ALLOWED_MODELS:
+        allowed = ", ".join(sorted(ALLOWED_MODELS))
+        raise ValueError(f"Model '{selected}' is not enabled for Neo AI. Allowed models: {allowed}")
+    return selected
 
 # ─────────────────────────────────────────────
 # Routes — REST
@@ -302,6 +314,7 @@ async def api_status():
         "timestamp": datetime.now().isoformat(),
         "metrics":  metrics,
         "ollama":   {**ollama, "models": models, "default_model": DEFAULT_MODEL},
+        "neo_context": neo_context_status(),
     })
 
 @app.get("/api/models")
@@ -315,58 +328,10 @@ async def api_models():
         "models": models,
     })
 
-@app.get("/api/bytehunter/status")
-async def api_bytehunter_status():
-    """ByteHunter mode availability and status."""
-    if bh_bridge is None:
-        return JSONResponse({"available": False, "error": "ByteHunter bridge not installed."}, status_code=503)
-    status = bh_bridge.bytehunter_status() if hasattr(bh_bridge, 'bytehunter_status') else {}
-    return JSONResponse(status)
-
-@app.post("/api/bytehunter/activate")
-async def api_bytehunter_activate(req: ByteHunterActivateRequest):
-    """Activate ByteHunter mode and optionally set model."""
-    if bh_bridge is None:
-        return JSONResponse({"success": False, "error": "ByteHunter bridge not installed."}, status_code=503)
-    try:
-        status = bh_bridge.activate_bytehunter(model=req.model)
-        return JSONResponse({"success": True, "bytehunter": status})
-    except Exception as e:
-        return JSONResponse({"success": False, "error": str(e)}, status_code=500)
-
-@app.post("/api/bytehunter/ask")
-async def api_bytehunter_ask(req: ByteHunterAskRequest):
-    """Issue a ByteHunter action request."""
-    if bh_bridge is None:
-        return JSONResponse({"success": False, "error": "ByteHunter bridge not installed."}, status_code=503)
-    try:
-        action = (req.action or "ask").lower()
-        if action == "ask":
-            if not req.query:
-                return JSONResponse({"success": False, "error": "Query is required."}, status_code=400)
-            result = bh_bridge.ask_bytehunter(req.query)
-        elif action == "plan":
-            if not req.query:
-                return JSONResponse({"success": False, "error": "Objective is required."}, status_code=400)
-            result = bh_bridge.plan_bytehunter(req.query)
-        elif action == "recon":
-            if not req.target:
-                return JSONResponse({"success": False, "error": "Target is required."}, status_code=400)
-            result = bh_bridge.recon_bytehunter(req.target)
-        elif action == "webscan":
-            if not req.target:
-                return JSONResponse({"success": False, "error": "Target URL is required."}, status_code=400)
-            result = bh_bridge.webscan_bytehunter(req.target)
-        elif action == "payload":
-            if not req.payload_type or not req.target:
-                return JSONResponse({"success": False, "error": "Payload type and target info are required."}, status_code=400)
-            result = bh_bridge.payload_bytehunter(req.payload_type, req.target)
-        else:
-            return JSONResponse({"success": False, "error": f"Unsupported action: {action}"}, status_code=400)
-
-        return JSONResponse({"success": True, "result": result})
-    except Exception as e:
-        return JSONResponse({"success": False, "error": str(e)}, status_code=500)
+@app.get("/api/neo/context")
+async def api_neo_context():
+    """Neo runtime context status."""
+    return JSONResponse(neo_context_status())
 
 @app.get("/api/metrics")
 async def api_metrics():
@@ -383,28 +348,35 @@ async def api_chat(req: ChatRequest):
     if not ollama_status["running"]:
         return JSONResponse({"error": "Ollama is not running. Start it with: ollama serve"}, status_code=503)
 
-    sys_prompt = req.system_prompt or load_default_system_prompt()
+    try:
+        model = validate_model_name(req.model)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    sys_prompt = apply_neo_context(req.system_prompt or load_default_system_prompt(), req.message)
 
     payload = {
-        "model":  req.model or DEFAULT_MODEL,
+        "model":  model,
         "prompt": req.message,
         "system": sys_prompt,
         "stream": False,
+        "keep_alive": OLLAMA_KEEP_ALIVE,
         "options": {
             "temperature":  req.temperature,
             "num_predict":  req.max_tokens,
+            "num_ctx": OLLAMA_NUM_CTX,
         },
     }
 
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=CHAT_TIMEOUT) as client:
             resp = await client.post(f"{OLLAMA_BASE}/api/generate", json=payload)
             if resp.status_code == 200:
                 data = resp.json()
                 return JSONResponse({
                     "success": True,
                     "response": data.get("response", ""),
-                    "model": req.model,
+                    "model": model,
                     "eval_duration_ms": round(data.get("eval_duration", 0) / 1e6, 0),
                     "tokens": data.get("eval_count", 0),
                 })
@@ -476,8 +448,7 @@ async def run_agent_loop(websocket: WebSocket, message: str, model: str, system_
         await websocket.send_json({"type": "error", "content": f"NEO components unavailable: {str(e)}"})
         return
 
-    # User requested silent startup (no verbosity on start)
-    # await websocket.send_json({"type": "start", "model": model})
+    await websocket.send_json({"type": "start", "model": model})
     
     bus = EventBus()
     q = queue.Queue()
@@ -586,6 +557,69 @@ async def run_agent_loop(websocket: WebSocket, message: str, model: str, system_
         
     await websocket.send_json({"type": "done"})
 
+async def run_direct_chat_loop(websocket: WebSocket, message: str, model: str, system_prompt: str):
+    """Stream an Ollama response directly to the dashboard."""
+    try:
+        model = validate_model_name(model)
+    except ValueError as e:
+        await websocket.send_json({"type": "error", "content": str(e)})
+        return
+
+    await websocket.send_json({"type": "start", "model": model})
+    ollama_status = await check_ollama_status()
+    if not ollama_status["running"]:
+        await websocket.send_json({"type": "error", "content": "Ollama is not running. Start it with: ollama serve"})
+        return
+
+    await websocket.send_json({"type": "status", "content": f"Using {model}"})
+
+    payload = {
+        "model": model,
+        "prompt": message,
+        "system": system_prompt,
+        "stream": True,
+        "keep_alive": OLLAMA_KEEP_ALIVE,
+        "options": {
+            "temperature": 0.7,
+            "num_predict": 2048,
+            "num_ctx": OLLAMA_NUM_CTX,
+        },
+    }
+
+    eval_count = 0
+    try:
+        async with httpx.AsyncClient(timeout=CHAT_TIMEOUT) as client:
+            async with client.stream("POST", f"{OLLAMA_BASE}/api/generate", json=payload) as resp:
+                if resp.status_code != 200:
+                    detail = await resp.aread()
+                    await websocket.send_json({
+                        "type": "error",
+                        "content": f"Ollama error {resp.status_code}: {detail.decode(errors='replace')[:400]}",
+                    })
+                    return
+
+                async for line in resp.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    token = chunk.get("response", "")
+                    if token:
+                        await websocket.send_json({"type": "token", "content": token})
+                    if chunk.get("done"):
+                        eval_count = chunk.get("eval_count", 0) or 0
+                        break
+    except httpx.TimeoutException:
+        await websocket.send_json({"type": "error", "content": "Request timeout - model may still be loading"})
+        return
+    except Exception as e:
+        await websocket.send_json({"type": "error", "content": str(e)})
+        return
+
+    await websocket.send_json({"type": "done", "eval_count": eval_count})
+
 @app.websocket("/ws/chat")
 async def ws_chat(websocket: WebSocket):
     """
@@ -603,13 +637,23 @@ async def ws_chat(websocket: WebSocket):
 
             message       = data.get("message", "")
             model         = data.get("model", DEFAULT_MODEL)
-            system_prompt = data.get("system_prompt") or load_default_system_prompt()
+            system_prompt = apply_neo_context(data.get("system_prompt") or load_default_system_prompt(), message)
+            mode          = (data.get("mode") or "chat").lower()
 
             if not message:
                 await websocket.send_json({"type": "error", "content": "Empty message"})
                 continue
 
-            await run_agent_loop(websocket, message, model, system_prompt)
+            try:
+                model = validate_model_name(model)
+            except ValueError as e:
+                await websocket.send_json({"type": "error", "content": str(e)})
+                continue
+
+            if mode == "agent":
+                await run_agent_loop(websocket, message, model, system_prompt)
+            else:
+                await run_direct_chat_loop(websocket, message, model, system_prompt)
 
     except WebSocketDisconnect:
         pass

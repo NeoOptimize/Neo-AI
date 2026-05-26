@@ -11,7 +11,7 @@ WorkingDirectory=/home/zenthralix/neo-ai
 Environment=PATH=/home/zenthralix/neo-ai/venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=HOME=/home/zenthralix
 Environment=NEO_MODEL_CODER=neo-light:latest
-Environment=NEO_MODEL_PLANNER=neo-latest
+Environment=NEO_MODEL_PLANNER=neo:latest
 
 ExecStart=/home/zenthralix/neo-ai/venv/bin/python3 /home/zenthralix/neo-ai/neo_ai_daemon.py
 

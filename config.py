@@ -7,7 +7,7 @@ from pathlib import Path
 class Config:
     # Ollama / LLM
     OLLAMA_URL        = "http://localhost:11434/v1"
-    LLM_MODEL         = os.getenv("NEO_MODEL", "neo-latest")
+    LLM_MODEL         = os.getenv("NEO_MODEL", "neo-light:latest")
     LLM_TEMPERATURE   = 0.1
     LLM_CTX_WINDOW    = 10  # keep last N messages
 

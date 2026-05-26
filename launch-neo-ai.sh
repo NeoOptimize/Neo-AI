@@ -7,6 +7,11 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV_PATH="$HOME/neo-ai/venv"
 AI_SCRIPT="$SCRIPT_DIR/neo_ai_desktop.py"
+SYSTEM_OLLAMA_MODELS="/usr/share/ollama/.ollama/models"
+
+if [ -z "${OLLAMA_MODELS:-}" ] && [ -d "$SYSTEM_OLLAMA_MODELS" ]; then
+    export OLLAMA_MODELS="$SYSTEM_OLLAMA_MODELS"
+fi
 
 # Colors for output
 RED='\033[0;31m'
@@ -38,7 +43,7 @@ pip install -q -r "$SCRIPT_DIR/requirements_desktop.txt"
 echo -e "${BLUE}🔍 Checking Ollama service...${NC}"
 if ! pgrep -f "ollama serve" > /dev/null; then
     echo -e "${YELLOW}⚠️  Ollama not running. Starting...${NC}"
-    ollama serve &
+    OLLAMA_MODELS="${OLLAMA_MODELS:-$SYSTEM_OLLAMA_MODELS}" ollama serve &
     sleep 3
 else
     echo -e "${GREEN}✅ Ollama is already running${NC}"

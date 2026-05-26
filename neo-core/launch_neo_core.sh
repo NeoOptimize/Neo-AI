@@ -16,6 +16,7 @@ PORT="${NEO_PORT:-8765}"
 PID_FILE="/tmp/neo-revolution.pid"
 LOG_FILE="/tmp/neo-revolution.log"
 DEFAULT_MODEL="${NEO_DEFAULT_MODEL:-neo-light:latest}"
+SYSTEM_OLLAMA_MODELS="/usr/share/ollama/.ollama/models"
 
 # Colors
 C0='\033[0m'
@@ -34,6 +35,13 @@ info()  { echo -e "  ${CY}[NEO]${C0} $*"; }
 ok()    { echo -e "  ${CG}[ ✓ ]${C0} $*"; }
 warn()  { echo -e "  ${CA}[ ! ]${C0} $*"; }
 err()   { echo -e "  ${CR}[ ✗ ]${C0} $*"; }
+
+configure_ollama_models() {
+  if [[ -z "${OLLAMA_MODELS:-}" && -d "$SYSTEM_OLLAMA_MODELS" ]]; then
+    export OLLAMA_MODELS="$SYSTEM_OLLAMA_MODELS"
+    info "Using Ollama models: $OLLAMA_MODELS"
+  fi
+}
 
 # ── Cleanup on exit ──────────────────────────────────────
 cleanup() {
@@ -94,15 +102,19 @@ check_deps() {
 
 # ── Check Ollama ───────────────────────────────────────────
 check_ollama() {
+  configure_ollama_models
   if curl -sf http://localhost:11434/api/version >/dev/null 2>&1; then
     local ver
     ver=$(curl -sf http://localhost:11434/api/version | python3 -c "import sys,json;print(json.load(sys.stdin).get('version','?'))" 2>/dev/null || echo "?")
     ok "Ollama running (v${ver})"
+    if ! curl -sf http://localhost:11434/api/tags | grep -q '"name"'; then
+      warn "Ollama is running but returned no local models. Restart it with: OLLAMA_MODELS=$SYSTEM_OLLAMA_MODELS ollama serve"
+    fi
     return 0
   else
     warn "Ollama not running — attempting to start..."
     if command -v ollama &>/dev/null; then
-      ollama serve &>/dev/null &
+      OLLAMA_MODELS="${OLLAMA_MODELS:-$SYSTEM_OLLAMA_MODELS}" ollama serve &>/dev/null &
       sleep 3
       if curl -sf http://localhost:11434/api/version >/dev/null 2>&1; then
         ok "Ollama started"

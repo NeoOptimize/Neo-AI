@@ -58,7 +58,7 @@ Specialized Models:
   ✓ qwen3:0.6b (0.49 GB) - Ultra-light
   ✓ gemma3:1b (0.38 GB) - Google Gemma
   ✓ neo-light:latest (0.92 GB) - Lightweight Neo
-  ✓ monotykamary/whiterabbitneo-v1.5a:7b (3.80 GB) - WhiteRabbit Neo
+  ✓ neo:latest - Full Neo model
   ✓ nomic-embed-text:latest (0.27 GB) - Text embeddings
 ```
 

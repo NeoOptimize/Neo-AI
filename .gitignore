@@ -1,0 +1,101 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+neo_env/
+ENV/
+env/
+.venv
+
+# IDE & editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+*.log
+logs/
+*.pid
+
+# Cache
+.cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Project specific
+.env
+.env.local
+.env.*.local
+server.pid
+*.sqlite
+*.db
+
+# Local lab artifacts and mounted media are not part of the Neo AI core release.
+/media/
+zenthralix-lab1/
+
+# Local source mirrors / nested repos (not part of Neo AI release)
+Open*Clone/
+OpenNeo/
+openneo_temp/
+neo-ai/
+neo-ai-github/
+neo_ai_source/
+ruflo/
+
+# Ollama (local data)
+~/.ollama
+
+# Temporary files
+/tmp/
+*.tmp
+temp/
+*.bak
+
+# Build artifacts
+release/
+output/
+dist/
+.playwright-cli/
+*.iso
+Link to neo-ai
+
+# Node (if frontend is added)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Git internals
+.git/
