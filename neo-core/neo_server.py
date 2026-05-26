@@ -78,6 +78,14 @@ REVOLUTION_DIR = Path(__file__).parent
 CHAT_TIMEOUT = float(os.getenv("NEO_CHAT_TIMEOUT", "120"))
 OLLAMA_KEEP_ALIVE = os.getenv("NEO_OLLAMA_KEEP_ALIVE", "5m")
 OLLAMA_NUM_CTX = int(os.getenv("NEO_OLLAMA_NUM_CTX", "2048"))
+NEO_IDENTITY_RESPONSE = (
+    "Saya adalah Neo AI (Neural Execution Operator) yang di ciptakan "
+    "di zenthralix-lab oleh nol_eight."
+)
+NEO_ENGLISH_IDENTITY_RESPONSE = (
+    "I am NEO (Neural Execution Operator), an elite AI assistant for "
+    "the Zenthralix cybersecurity lab."
+)
 ALLOWED_MODELS = {
     name.strip()
     for name in os.getenv("NEO_ALLOWED_MODELS", "neo-light:latest,neo:latest").split(",")
@@ -91,7 +99,9 @@ def load_default_system_prompt() -> str:
     """Load default system prompt from workspace .agent.md file if available."""
     default_prompt = (
         "You are NEO (Neural Execution Operator), an advanced AI assistant for "
-        "the Zenthralix cybersecurity lab. You are knowledgeable, precise, and efficient. "
+        "the Zenthralix cybersecurity lab. If asked 'siapa anda?', answer exactly: "
+        f"'{NEO_IDENTITY_RESPONSE}' "
+        "You are knowledgeable, precise, and efficient. "
         "Respond concisely but thoroughly."
     )
     try:
@@ -113,6 +123,25 @@ def load_default_system_prompt() -> str:
     except Exception:
         pass
     return default_prompt
+
+def get_identity_response(message: str) -> Optional[str]:
+    """Return a fixed identity response for direct identity questions."""
+    normalized = " ".join(message.lower().replace("?", " ").split())
+    indonesian_phrases = {
+        "siapa anda",
+        "siapa kamu",
+        "kamu siapa",
+        "anda siapa",
+    }
+    english_phrases = {
+        "who are you",
+        "what are you",
+    }
+    if normalized in indonesian_phrases:
+        return NEO_IDENTITY_RESPONSE
+    if normalized in english_phrases:
+        return NEO_ENGLISH_IDENTITY_RESPONSE
+    return None
 
 app = FastAPI(
     title="NEO — Neural Execution Operator",
@@ -344,6 +373,16 @@ async def api_chat(req: ChatRequest):
     Non-streaming chat endpoint.
     Returns full response after completion.
     """
+    identity_response = get_identity_response(req.message)
+    if identity_response:
+        return JSONResponse({
+            "success": True,
+            "response": identity_response,
+            "model": "neo-identity",
+            "eval_duration_ms": 0,
+            "tokens": len(identity_response.split()),
+        })
+
     ollama_status = await check_ollama_status()
     if not ollama_status["running"]:
         return JSONResponse({"error": "Ollama is not running. Start it with: ollama serve"}, status_code=503)
@@ -566,6 +605,13 @@ async def run_direct_chat_loop(websocket: WebSocket, message: str, model: str, s
         return
 
     await websocket.send_json({"type": "start", "model": model})
+    identity_response = get_identity_response(message)
+    if identity_response:
+        await websocket.send_json({"type": "status", "content": "Neo identity"})
+        await websocket.send_json({"type": "token", "content": identity_response})
+        await websocket.send_json({"type": "done", "eval_count": len(identity_response.split())})
+        return
+
     ollama_status = await check_ollama_status()
     if not ollama_status["running"]:
         await websocket.send_json({"type": "error", "content": "Ollama is not running. Start it with: ollama serve"})

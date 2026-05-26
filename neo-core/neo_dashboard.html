@@ -555,6 +555,44 @@
       border-bottom-left-radius: 3px;
     }
 
+    .thinking-bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--cyan);
+    }
+
+    .thinking-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      text-shadow: var(--cyan-glow-sm);
+    }
+
+    .thinking-detail {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .thinking-dots {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .thinking-dots span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: var(--cyan-glow-sm);
+      animation: typingBounce 1.2s ease-in-out infinite;
+    }
+
+    .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
     /* Code blocks inside NEO messages */
     .msg.neo .msg-bubble code {
       background: rgba(0,0,0,0.4);
@@ -1102,7 +1140,9 @@
 ────────────────────────────────────────────────────────── */
 const NEO_API  = `${location.protocol}//${location.hostname}:8765`;
 const NEO_WS   = `ws://${location.hostname}:8765`;
-const SYSTEM_PROMPT = `You are NEO (Neural Execution Operator), an elite AI assistant for the Zenthralix cybersecurity lab. You are knowledgeable, precise, and efficient. You assist with coding, system administration, cybersecurity, and general queries. Format code in markdown code blocks. Be concise but complete.`;
+const SYSTEM_PROMPT = `You are NEO (Neural Execution Operator), an elite AI assistant for the Zenthralix cybersecurity lab. If asked "siapa anda?", answer exactly: "Saya adalah Neo AI (Neural Execution Operator) yang di ciptakan di zenthralix-lab oleh nol_eight." You are knowledgeable, precise, and efficient. You assist with coding, system administration, cybersecurity, and general queries. Format code in markdown code blocks. Be concise but complete.`;
+const NEO_IDENTITY_RESPONSE = 'Saya adalah Neo AI (Neural Execution Operator) yang di ciptakan di zenthralix-lab oleh nol_eight.';
+const NEO_ENGLISH_IDENTITY_RESPONSE = 'I am NEO (Neural Execution Operator), an elite AI assistant for the Zenthralix cybersecurity lab.';
 
 /* ──────────────────────────────────────────────────────────
    HEX GRID BACKGROUND
@@ -1396,6 +1436,31 @@ function isNeoModel(name) {
   return name === 'neo-light:latest' || name === 'neo:latest';
 }
 
+function getIdentityResponse(text) {
+  const normalized = text.toLowerCase().replace(/[?!.]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (['siapa anda', 'siapa kamu', 'kamu siapa', 'anda siapa'].includes(normalized)) {
+    return NEO_IDENTITY_RESPONSE;
+  }
+  if (['who are you', 'what are you'].includes(normalized)) {
+    return NEO_ENGLISH_IDENTITY_RESPONSE;
+  }
+  return '';
+}
+
+function renderThinkingBubble(detail = 'Thinking') {
+  const safeDetail = String(detail || 'Thinking')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+  return `
+    <div class="thinking-bubble">
+      <span class="thinking-title">NEO THINKING</span>
+      <span class="thinking-dots"><span></span><span></span><span></span></span>
+      <span class="thinking-detail">${safeDetail}</span>
+    </div>
+  `;
+}
+
 function ensureStreamStarted(model) {
   const indicator = document.getElementById('typing-indicator');
   if (streaming && currentBubble) return;
@@ -1404,7 +1469,7 @@ function ensureStreamStarted(model) {
   streamStart  = Date.now();
   indicator.classList.add('active');
   window.setOrbSpeaking(true);
-  currentBubble = createStreamBubble();
+  currentBubble = createStreamBubble(model);
   document.getElementById('send-btn').disabled = true;
 }
 
@@ -1446,7 +1511,7 @@ function handleChatMsg(data) {
 
   } else if (data.type === 'status') {
     if (streaming && currentBubble && !currentText) {
-      currentBubble.innerHTML = renderMarkdown(`_${data.content}_`) + '<span class="cursor"></span>';
+      currentBubble.innerHTML = renderThinkingBubble(data.content);
     } else {
       addSysMsg(data.content);
     }
@@ -1541,7 +1606,7 @@ function addNeoMsg(text, tokens, ms, animate) {
   scrollChat();
 }
 
-function createStreamBubble() {
+function createStreamBubble(model) {
   const wrap = document.createElement('div');
   wrap.className = 'msg neo';
   const meta = document.createElement('div');
@@ -1549,7 +1614,7 @@ function createStreamBubble() {
   meta.textContent = `NEO · ${now()}`;
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble';
-  bubble.innerHTML = '<span class="cursor"></span>';
+  bubble.innerHTML = renderThinkingBubble(model ? `Model: ${model}` : 'Preparing response');
   wrap.appendChild(meta);
   wrap.appendChild(bubble);
   document.getElementById('chat-messages').appendChild(wrap);
@@ -1592,12 +1657,6 @@ function sendMessage() {
   const msg   = input.value.trim();
   if (!msg) return;
 
-  if (!wsReady) {
-    toast('WebSocket not connected — retrying...', 'error');
-    return;
-  }
-
-  // Handle commands (starting with /)
   if (msg.startsWith('/')) {
     handleCommand(msg);
     input.value = '';
@@ -1610,6 +1669,17 @@ function sendMessage() {
   input.value = '';
   input.style.height = 'auto';
   document.getElementById('char-count').textContent = '0 chars';
+
+  const identityResponse = getIdentityResponse(msg);
+  if (identityResponse) {
+    addNeoMsg(identityResponse, identityResponse.split(/\s+/).length, 0, false);
+    return;
+  }
+
+  if (!wsReady) {
+    toast('WebSocket not connected — retrying...', 'error');
+    return;
+  }
 
   const model = document.getElementById('model-selector').value;
   chatWs.send(JSON.stringify({
